@@ -20,25 +20,14 @@ find_package(rcl_interfaces REQUIRED)
 find_package(PCL REQUIRED COMPONENTS common io)
 
 # A diagnosis-driven recovery system (DiagnosticRecoveryManager), the plugin interfaces it is composed
-# of (safety reflexes, evaluators, mitigations), the helpers its plugins share and the reference plugins.
+# of (safety reflexes, evaluators, mitigations) and the helpers its plugins share.
+# A recovery manager may inherit from the DRM: it links only this library.
 add_library(${PROJECT_NAME} SHARED
   src/easynav_diagnostic_recovery/DiagnosticRecoveryManager.cpp
   src/easynav_diagnostic_recovery/ObstacleProximity.cpp
   src/easynav_diagnostic_recovery/RecoveryEvaluatorBase.cpp
   src/easynav_diagnostic_recovery/RecoveryMitigationBase.cpp
   src/easynav_diagnostic_recovery/SafetyReflexBase.cpp
-  src/easynav_diagnostic_recovery/evaluators/ControllerStuckEvaluator.cpp
-  src/easynav_diagnostic_recovery/evaluators/NoPathEvaluator.cpp
-  src/easynav_diagnostic_recovery/evaluators/ObstacleTooCloseEvaluator.cpp
-  src/easynav_diagnostic_recovery/evaluators/RosGraphEvaluator.cpp
-  src/easynav_diagnostic_recovery/evaluators/SafetyChannelEvaluator.cpp
-  src/easynav_diagnostic_recovery/mitigations/AdvanceRecovery.cpp
-  src/easynav_diagnostic_recovery/mitigations/RotateRecovery.cpp
-  src/easynav_diagnostic_recovery/mitigations/CancelMissionRecovery.cpp
-  src/easynav_diagnostic_recovery/mitigations/HumanAssistanceRecovery.cpp
-  src/easynav_diagnostic_recovery/mitigations/SafeRetreatRecovery.cpp
-  src/easynav_diagnostic_recovery/mitigations/ShutdownRecovery.cpp
-  src/easynav_diagnostic_recovery/reflexes/CollisionSafetyReflex.cpp
 )
 target_include_directories(${PROJECT_NAME} PUBLIC
   $<BUILD_INTERFACE:${CMAKE_CURRENT_SOURCE_DIR}/include>
@@ -59,6 +48,25 @@ target_link_libraries(${PROJECT_NAME} PUBLIC
   ${rcl_interfaces_TARGETS}
   ${PCL_LIBRARIES}
 )
+
+# The reference safety reflexes, evaluators and mitigations, in their own library: pluginlib
+# loads it. If they lived in the DRM library, a recovery manager that inherits from the DRM
+# would load them as a link dependency, outside pluginlib, and the DRM could not create them.
+add_library(${PROJECT_NAME}_components SHARED
+  src/easynav_diagnostic_recovery/evaluators/ControllerStuckEvaluator.cpp
+  src/easynav_diagnostic_recovery/evaluators/NoPathEvaluator.cpp
+  src/easynav_diagnostic_recovery/evaluators/ObstacleTooCloseEvaluator.cpp
+  src/easynav_diagnostic_recovery/evaluators/RosGraphEvaluator.cpp
+  src/easynav_diagnostic_recovery/evaluators/SafetyChannelEvaluator.cpp
+  src/easynav_diagnostic_recovery/mitigations/AdvanceRecovery.cpp
+  src/easynav_diagnostic_recovery/mitigations/RotateRecovery.cpp
+  src/easynav_diagnostic_recovery/mitigations/CancelMissionRecovery.cpp
+  src/easynav_diagnostic_recovery/mitigations/HumanAssistanceRecovery.cpp
+  src/easynav_diagnostic_recovery/mitigations/SafeRetreatRecovery.cpp
+  src/easynav_diagnostic_recovery/mitigations/ShutdownRecovery.cpp
+  src/easynav_diagnostic_recovery/reflexes/CollisionSafetyReflex.cpp
+)
+target_link_libraries(${PROJECT_NAME}_components PUBLIC ${PROJECT_NAME})
 
 add_library(dummy_evaluator SHARED
   src/easynav_diagnostic_recovery/DummyEvaluator.cpp
@@ -82,6 +90,7 @@ install(
 
 install(TARGETS
   ${PROJECT_NAME}
+  ${PROJECT_NAME}_components
   dummy_evaluator
   dummy_mitigation
   dummy_safety_reflex
@@ -106,6 +115,7 @@ endif()
 ament_export_include_directories("include/${PROJECT_NAME}")
 ament_export_libraries(
   ${PROJECT_NAME}
+  ${PROJECT_NAME}_components
   dummy_evaluator
   dummy_mitigation
   dummy_safety_reflex
