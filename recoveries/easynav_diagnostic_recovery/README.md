@@ -37,9 +37,15 @@ what the active mitigation reports). The EasyNav TUI shows both.
 
 ## Package layout
 
-Everything is in the `easynav_diagnostic_recovery` package and library. Headers are under
-`include/easynav_diagnostic_recovery/`, sources under `src/easynav_diagnostic_recovery/` and tests
-under `tests/`, with the same subfolders:
+The package builds two libraries:
+
+| Library | Contents | Who uses it |
+|---|---|---|
+| `easynav_diagnostic_recovery` | The manager, the three plugin interfaces and `ObstacleProximity` | Link it to write your own recovery manager, one that inherits from the DRM, or your own evaluators, mitigations and reflexes |
+| `easynav_diagnostic_recovery_components` | The reference reflexes, evaluators and mitigations | Do not link it: pluginlib loads it. If a library that registers plugins is loaded as a link dependency, its plugins are registered under the wrong class loader and pluginlib cannot create them ("no factory exists") |
+
+Headers are under `include/easynav_diagnostic_recovery/`, sources under `src/easynav_diagnostic_recovery/`
+and tests under `tests/`, with the same subfolders:
 
 | Subfolder | Contents |
 |---|---|
