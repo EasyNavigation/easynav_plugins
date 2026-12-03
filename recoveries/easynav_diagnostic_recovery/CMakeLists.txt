@@ -22,6 +22,9 @@ find_package(PCL REQUIRED COMPONENTS common io)
 # A diagnosis-driven recovery system (DiagnosticRecoveryManager), the plugin interfaces it is composed
 # of (safety reflexes, evaluators, mitigations) and the helpers its plugins share.
 # A recovery manager may inherit from the DRM: it links only this library.
+# This library also registers the DiagnosticRecoveryManager plugin, so a recovery manager that
+# links it registers the DRM class too. recovery_node only creates the manager named in its
+# parameters, so the extra registration has no effect.
 add_library(${PROJECT_NAME} SHARED
   src/easynav_diagnostic_recovery/DiagnosticRecoveryManager.cpp
   src/easynav_diagnostic_recovery/ObstacleProximity.cpp
