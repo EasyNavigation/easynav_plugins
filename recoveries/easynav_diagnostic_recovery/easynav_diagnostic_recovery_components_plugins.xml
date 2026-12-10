@@ -1,5 +1,5 @@
 <class_libraries>
-  <library path="easynav_diagnostic_recovery">
+  <library path="easynav_diagnostic_recovery_components">
     <class name="easynav_diagnostic_recovery/ControllerStuckEvaluator" type="easynav::ControllerStuckEvaluator" base_class_type="easynav_diagnostic_recovery::RecoveryEvaluatorBase">
       <description>
       Diagnoses a robot commanded to move ("cmd_vel" above threshold) that is not making
