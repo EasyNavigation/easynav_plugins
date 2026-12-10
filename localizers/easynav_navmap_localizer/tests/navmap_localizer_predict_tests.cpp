@@ -27,6 +27,7 @@
 #include "rclcpp/rclcpp.hpp"
 #include "tf2/utils.hpp"
 #include "tf2_geometry_msgs/tf2_geometry_msgs.hpp"
+#include "easynav_common/RTTFBuffer.hpp"
 #include "easynav_common/types/NavState.hpp"
 #include "easynav_sensors/types/IMUPerception.hpp"
 #include "easynav_localizer/LocalizerNode.hpp"
@@ -55,17 +56,7 @@ protected:
     if (!rclcpp::ok()) {
       rclcpp::init(0, nullptr);
     }
-    node_ = std::make_shared<easynav::LocalizerNode>(
-      rclcpp::NodeOptions().parameter_overrides(
-    {
-      rclcpp::Parameter("loc.initial_pose.x", 2.0),
-      rclcpp::Parameter("loc.initial_pose.y", 2.0),
-      rclcpp::Parameter("loc.initial_pose.yaw", 0.0),
-      rclcpp::Parameter("loc.initial_pose.std_dev_xy", 0.01),
-      rclcpp::Parameter("loc.initial_pose.std_dev_yaw", 0.01),
-    }));
-    amcl_ = std::make_shared<TestAmcl>();
-    amcl_->initialize(node_, "loc");
+    make_amcl(false);
 
     // Free 4 x 4 m flat NavMap.
     nav_msgs::msg::OccupancyGrid grid;
@@ -76,6 +67,39 @@ protected:
     grid.info.origin.orientation.w = 1.0;
     grid.data.assign(40 * 40, 0);
     nav_state_.set("map.navmap", navmap_ros::from_occupancy_grid(grid));
+  }
+
+  // A localizer at (2, 2, 0) with tight particles, taking the odometry from its topic or from TF.
+  void make_amcl(bool compute_odom_from_tf)
+  {
+    node_ = std::make_shared<easynav::LocalizerNode>(
+      rclcpp::NodeOptions().parameter_overrides(
+    {
+      rclcpp::Parameter("loc.initial_pose.x", 2.0),
+      rclcpp::Parameter("loc.initial_pose.y", 2.0),
+      rclcpp::Parameter("loc.initial_pose.yaw", 0.0),
+      rclcpp::Parameter("loc.initial_pose.std_dev_xy", 0.01),
+      rclcpp::Parameter("loc.initial_pose.std_dev_yaw", 0.01),
+      rclcpp::Parameter("loc.compute_odom_from_tf", compute_odom_from_tf),
+    }));
+    amcl_ = std::make_shared<TestAmcl>();
+    amcl_->initialize(node_, "loc");
+  }
+
+  // odom -> robot footprint, as the odometry publishes it.
+  void set_odom_tf(double x, double y, double yaw)
+  {
+    const auto & tf_info = easynav::RTTFBuffer::getInstance()->get_tf_info();
+    geometry_msgs::msg::TransformStamped tf;
+    tf.header.stamp = rclcpp::Time(1, 0, RCL_ROS_TIME);
+    tf.header.frame_id = tf_info.odom_frame;
+    tf.child_frame_id = tf_info.robot_footprint_frame;
+    tf.transform.translation.x = x;
+    tf.transform.translation.y = y;
+    tf2::Quaternion q;
+    q.setRPY(0.0, 0.0, yaw);
+    tf.transform.rotation = tf2::toMsg(q);
+    easynav::RTTFBuffer::getInstance()->setTransform(tf, "test", false);
   }
 
   // One prediction with the odometry moving by (dx, dy, dyaw) in the robot frame.
@@ -326,4 +350,21 @@ TEST_F(NavmapAmclPredictTest, MovingOnATiltedRobotStaysOnTheSurface)
   for (const auto & p : amcl_->particles_) {
     ASSERT_NEAR(p.pose.getOrigin().z(), 0.0, 1e-3);
   }
+}
+
+// Switching to this localizer mid-mission, with the odometry from TF far from its origin: the
+// first sample is the reference, or the first prediction applies all the odometry since the
+// robot started.
+TEST_F(NavmapAmclPredictTest, TheFirstOdometryFromTfIsTheReference)
+{
+  make_amcl(true);
+  set_odom_tf(8.0, -3.0, 1.0);
+
+  amcl_->predict(nav_state_);  // first odometry sample
+  amcl_->predict(nav_state_);  // the robot has not moved since
+
+  const auto m = mean();
+  EXPECT_NEAR(m[0], 2.0, 0.2);
+  EXPECT_NEAR(m[1], 2.0, 0.2);
+  EXPECT_NEAR(m[2], 0.0, 0.1);
 }

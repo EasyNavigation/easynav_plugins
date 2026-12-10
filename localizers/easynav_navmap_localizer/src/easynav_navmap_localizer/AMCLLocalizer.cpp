@@ -794,6 +794,9 @@ void AMCLLocalizer::update_odom_from_tf()
   odom_tf_stamp_ = stamp;
   odom_ = tf_odom;
   last_input_time_ = tf_msg.header.stamp;
+  // As in odom_callback(): the first sample is the reference, or the first prediction would apply
+  // all the odometry since the robot started (a switch to this localizer mid-mission)
+  if (!initialized_odom_) {last_odom_ = odom_;}
   initialized_odom_ = true;
 }
 
