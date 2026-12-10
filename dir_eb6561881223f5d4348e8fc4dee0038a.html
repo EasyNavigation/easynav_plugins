@@ -110,7 +110,7 @@ Directory dependency graph for easynav_diagnostic_recovery:</div>
 <area shape="rect" href="dir_000143_000109.html" title="22" alt="" coords="238,124,252,139"/>
 <area shape="rect" href="dir_60c9eb1abcdc16b0e1260a93544d2ced.html" title="tests" alt="" coords="262,70,312,96"/>
 <area shape="poly" href="dir_000166_000109.html" alt="" coords="283,98,264,139,259,136,279,95"/>
-<area shape="rect" href="dir_000166_000109.html" title="19" alt="" coords="263,131,277,146"/>
+<area shape="rect" href="dir_000166_000109.html" title="22" alt="" coords="263,131,277,146"/>
 <area shape="rect" href="dir_eb6561881223f5d4348e8fc4dee0038a.html" alt="" coords="27,52,323,188"/>
 <area shape="rect" href="dir_34513097b5279703c3801692cef77787.html" title="recoveries" alt="" coords="16,16,333,199"/>
 </map>
@@ -128,10 +128,10 @@ easynav_diagnostic_recovery</h1>
 <p>A diagnosis-driven recovery system for EasyNav: <span class="tt">easynav_diagnostic_recovery/DiagnosticRecoveryManager</span>. For the full design, see <span class="tt">docs/recoveries_easynav.md</span> in EasyNavigation.</p>
 <p>A recovery system is a <span class="tt"><a class="el" href="classRecoveryManagerBase.html">RecoveryManagerBase</a></span> plugin hosted by <span class="tt">recovery_node</span>. This one is made of plugins too, at two levels:</p>
 <ul>
-<li><b>Level 0, RT: safety reflexes</b> (<span class="tt">SafetyReflexBase</span>). Every RT cycle, right before publishing, each reflex checks the command about to be sent, whoever produced it (the controller or a mitigation). On imminent danger it overrides that command (highest priority, not smoothed).</li>
+<li><b>Level 0, RT: safety reflexes</b> (<span class="tt"><a class="el" href="classSafetyReflexBase.html" title="Base class for level-0 (real-time) safety reflexes.">SafetyReflexBase</a></span>). Every RT cycle, right before publishing, each reflex checks the command about to be sent, whoever produced it (the controller or a mitigation). On imminent danger it overrides that command (highest priority, not smoothed).</li>
 <li><b>Level 1, non-RT: evaluators and mitigations.</b><ul>
-<li>Evaluators (<span class="tt">RecoveryEvaluatorBase</span>) diagnose. Each one writes a <span class="tt">diagnostic_msgs/DiagnosticStatus</span> (OK/WARN/ERROR) to NavState.</li>
-<li>Mitigations (<span class="tt">RecoveryMitigationBase</span>) handle diagnostics in <span class="tt">ERROR</span>. On each cycle, the manager:<ul>
+<li>Evaluators (<span class="tt"><a class="el" href="classRecoveryEvaluatorBase.html" title="Base class for level-1 (deliberative, non-RT) diagnosis plugins.">RecoveryEvaluatorBase</a></span>) diagnose. Each one writes a <span class="tt">diagnostic_msgs/DiagnosticStatus</span> (OK/WARN/ERROR) to NavState.</li>
+<li>Mitigations (<span class="tt"><a class="el" href="classRecoveryMitigationBase.html" title="Base class for level-1 (deliberative) mitigation plugins.">RecoveryMitigationBase</a></span>) handle diagnostics in <span class="tt">ERROR</span>. On each cycle, the manager:<ul>
 <li>takes the first diagnostic in <span class="tt">ERROR</span> and starts the first mitigation, by <span class="tt">priority</span> (lower first), whose <span class="tt">can_handle()</span> accepts it;</li>
 <li>runs at most one mitigation at a time, until it returns <span class="tt">SUCCEEDED</span> or <span class="tt">FAILED</span>;</li>
 <li>when one fails, excludes it for that diagnostic, so the next one is tried (escalation).</li>
@@ -162,7 +162,16 @@ Supported ROS 2 Distributions</h1>
 </table>
 <h1 class="doxsection"><a class="anchor" id="autotoc_md306"></a>
 Package layout</h1>
-<p>Everything is in the <span class="tt"><a class="el" href="namespaceeasynav__diagnostic__recovery.html">easynav_diagnostic_recovery</a></span> package and library. Headers are under <span class="tt">include/easynav_diagnostic_recovery/</span>, sources under <span class="tt">src/easynav_diagnostic_recovery/</span> and tests under <span class="tt">tests/</span>, with the same subfolders:</p>
+<p>The package builds two libraries:</p>
+<table class="markdownTable">
+<tr class="markdownTableHead">
+<th class="markdownTableHeadNone">Library  </th><th class="markdownTableHeadNone">Contents  </th><th class="markdownTableHeadNone">Who uses it  </th></tr>
+<tr class="markdownTableRowOdd">
+<td class="markdownTableBodyNone"><span class="tt"><a class="el" href="namespaceeasynav__diagnostic__recovery.html">easynav_diagnostic_recovery</a></span>  </td><td class="markdownTableBodyNone">The manager, the three plugin interfaces and <span class="tt">ObstacleProximity</span>  </td><td class="markdownTableBodyNone">Link it to write your own recovery manager, one that inherits from the DRM, or your own evaluators, mitigations and reflexes  </td></tr>
+<tr class="markdownTableRowEven">
+<td class="markdownTableBodyNone"><span class="tt">easynav_diagnostic_recovery_components</span>  </td><td class="markdownTableBodyNone">The reference reflexes, evaluators and mitigations  </td><td class="markdownTableBodyNone">Do not link it: pluginlib loads it. If a library that registers plugins is loaded as a link dependency, its plugins are registered under the wrong class loader and pluginlib cannot create them ("no factory exists")  </td></tr>
+</table>
+<p>Headers are under <span class="tt">include/easynav_diagnostic_recovery/</span>, sources under <span class="tt">src/easynav_diagnostic_recovery/</span> and tests under <span class="tt">tests/</span>, with the same subfolders:</p>
 <table class="markdownTable">
 <tr class="markdownTableHead">
 <th class="markdownTableHeadNone">Subfolder  </th><th class="markdownTableHeadNone">Contents  </th></tr>

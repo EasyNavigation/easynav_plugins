@@ -5,7 +5,7 @@ var searchData=
   ['saferetreatrecoverytestcase_2',['SafeRetreatRecoveryTestCase',['../classSafeRetreatRecoveryTestCase.html',1,'']]],
   ['safetychannelevaluator_3',['SafetyChannelEvaluator',['../classeasynav_1_1SafetyChannelEvaluator.html',1,'easynav']]],
   ['safetychannelevaluatortest_4',['SafetyChannelEvaluatorTest',['../classSafetyChannelEvaluatorTest.html',1,'']]],
-  ['safetyreflexbase_5',['SafetyReflexBase',['../classeasynav__diagnostic__recovery_1_1SafetyReflexBase.html',1,'easynav_diagnostic_recovery']]],
+  ['safetyreflexbase_5',['SafetyReflexBase',['../classeasynav__diagnostic__recovery_1_1SafetyReflexBase.html',1,'SafetyReflexBase'],['../classSafetyReflexBase.html',1,'SafetyReflexBase']]],
   ['saveparameters_6',['SaveParameters',['../structeasynav_1_1navmap_1_1SaveParameters.html',1,'SaveParameters'],['../structeasynav_1_1octomap_1_1SaveParameters.html',1,'SaveParameters'],['../structeasynav_1_1SaveParameters.html',1,'SaveParameters'],['../structeasynav__bonxai_1_1SaveParameters.html',1,'SaveParameters']]],
   ['scanpoint_7',['ScanPoint',['../structeasynav_1_1mhamcl_1_1ScanPoint.html',1,'ScanPoint'],['../structScanPoint.html',1,'ScanPoint']]],
   ['scenario_8',['Scenario',['../structmpc__sim_1_1Scenario.html',1,'mpc_sim']]],

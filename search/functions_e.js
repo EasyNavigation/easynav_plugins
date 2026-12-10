@@ -36,7 +36,7 @@ var searchData=
   ['project_33',['project',['../classeasynav_1_1mpc_1_1Reference.html#aa007b4deed340e579bdbd3df8429bef7',1,'easynav::mpc::Reference::project()'],['../classeasynav_1_1NavMapTerrain.html#a64ce17456def8370e991bc9f52a12a10',1,'easynav::NavMapTerrain::project()']]],
   ['propagate_34',['propagate',['../classeasynav_1_1NearestGrid.html#ad14196c88aadbd9dd9176e4b75676d88',1,'easynav::NearestGrid::propagate()'],['../classNearestGrid.html#ad14196c88aadbd9dd9176e4b75676d88',1,'NearestGrid::propagate()']]],
   ['publish_5fcommand_35',['publish_command',['../classeasynav_1_1MPCController.html#a1d44429f88c967a18a0825ae37f21b21',1,'easynav::MPCController']]],
-  ['publish_5fdiagnostic_36',['publish_diagnostic',['../classeasynav__diagnostic__recovery_1_1RecoveryEvaluatorBase.html#acd4a14efc2c1517447210fa492143256',1,'easynav_diagnostic_recovery::RecoveryEvaluatorBase']]],
+  ['publish_5fdiagnostic_36',['publish_diagnostic',['../classeasynav__diagnostic__recovery_1_1RecoveryEvaluatorBase.html#acd4a14efc2c1517447210fa492143256',1,'easynav_diagnostic_recovery::RecoveryEvaluatorBase::publish_diagnostic()'],['../classRecoveryEvaluatorBase.html#acd4a14efc2c1517447210fa492143256',1,'RecoveryEvaluatorBase::publish_diagnostic()']]],
   ['publish_5fmarkers_37',['publish_markers',['../classeasynav_1_1MPPIController.html#a23e96d7ccfadae1137f846efc76dcf7a',1,'easynav::MPPIController']]],
   ['publish_5fpaths_38',['publish_paths',['../classeasynav_1_1MPCController.html#a46ade5f36e8992003b2d194a5a004670',1,'easynav::MPCController']]],
   ['publishcarrot_39',['publishCarrot',['../classeasynav_1_1RegulatedPurePursuitController.html#a4036ab199859fc96f9ee1d003c66d91a',1,'easynav::RegulatedPurePursuitController']]],

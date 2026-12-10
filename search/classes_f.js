@@ -1,9 +1,9 @@
 var searchData=
 [
   ['recoverybasestestcase_0',['RecoveryBasesTestCase',['../classRecoveryBasesTestCase.html',1,'']]],
-  ['recoveryevaluatorbase_1',['RecoveryEvaluatorBase',['../classeasynav__diagnostic__recovery_1_1RecoveryEvaluatorBase.html',1,'easynav_diagnostic_recovery']]],
+  ['recoveryevaluatorbase_1',['RecoveryEvaluatorBase',['../classeasynav__diagnostic__recovery_1_1RecoveryEvaluatorBase.html',1,'RecoveryEvaluatorBase'],['../classRecoveryEvaluatorBase.html',1,'RecoveryEvaluatorBase']]],
   ['recoverymanagerbase_2',['RecoveryManagerBase',['../classRecoveryManagerBase.html',1,'']]],
-  ['recoverymitigationbase_3',['RecoveryMitigationBase',['../classeasynav__diagnostic__recovery_1_1RecoveryMitigationBase.html',1,'easynav_diagnostic_recovery']]],
+  ['recoverymitigationbase_3',['RecoveryMitigationBase',['../classeasynav__diagnostic__recovery_1_1RecoveryMitigationBase.html',1,'RecoveryMitigationBase'],['../classRecoveryMitigationBase.html',1,'RecoveryMitigationBase']]],
   ['reference_4',['Reference',['../classeasynav_1_1mpc_1_1Reference.html',1,'easynav::mpc']]],
   ['referencetrajectory_5',['ReferenceTrajectory',['../structeasynav_1_1mpc_1_1ReferenceTrajectory.html',1,'easynav::mpc']]],
   ['regulatedppfaultyplannertest_6',['RegulatedPpFaultyPlannerTest',['../classRegulatedPpFaultyPlannerTest.html',1,'']]],
