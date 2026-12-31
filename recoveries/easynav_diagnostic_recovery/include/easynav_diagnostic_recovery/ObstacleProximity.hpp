@@ -22,6 +22,7 @@
 #include <limits>
 
 #include "easynav_common/types/NavState.hpp"
+#include "easynav_common/types/RobotGeometry.hpp"
 
 namespace easynav_diagnostic_recovery
 {
@@ -34,6 +35,10 @@ struct ObstacleProximity
 {
   /// @brief Distance to the nearest perceived point (m). +infinity if there is no perception.
   double distance {std::numeric_limits<double>::infinity()};
+
+  /// @brief Free space between it and the robot's outline (m), when the query knows the robot's
+  /// shape; else the same as \p distance.
+  double clearance {std::numeric_limits<double>::infinity()};
 
   /// @brief Bearing to the nearest perceived point (rad), 0 = straight ahead, atan2 convention.
   double bearing {0.0};
@@ -62,6 +67,24 @@ ObstacleProximity compute_nearest_obstacle(
   easynav::NavState & nav_state,
   double z_min = -std::numeric_limits<double>::infinity(),
   double z_max = std::numeric_limits<double>::infinity());
+
+/**
+ * @brief The perceived point nearest to the robot's outline (its footprint polygon, else its
+ * circle): ObstacleProximity::clearance is the free space to it.
+ *
+ * @param nav_state Current navigation state.
+ * @param geometry The robot's shape (robot_geometry).
+ * @param z_min Points below this height (robot frame) are ignored, e.g. the ground.
+ * @param z_max Points above this height (robot frame) are ignored, e.g. above the robot.
+ */
+ObstacleProximity compute_nearest_obstacle(
+  easynav::NavState & nav_state, const easynav::RobotGeometry & geometry,
+  double z_min = -std::numeric_limits<double>::infinity(),
+  double z_max = std::numeric_limits<double>::infinity());
+
+/// @brief The free space between the robot's outline (its footprint polygon if it has one, else
+/// its circle) and (\p x, \p y), robot frame: 0 if the point is on or inside it.
+double robot_clearance(const easynav::RobotGeometry & geometry, double x, double y);
 
 /**
  * @brief How far the robot can move straight along its x axis before touching a perceived point.

@@ -227,9 +227,24 @@ TEST_F(CollisionSafetyReflexCheckTest, UsesTheRobotHeight)
 
 TEST_F(CollisionSafetyReflexCheckTest, IgnoresPointsBelowZMin)
 {
-  make_reflex({{"collision.z_min_filter", 0.1}});
+  make_reflex({{"collision.z_min_filter", 0.3}});  // Not the default
   command(VelocitySource::CONTROLLER, 0.5);
-  obstacle_at(0.5, 0.0, 0.05);  // E.g. the floor
+  obstacle_at(0.5, 0.0, 0.25);
+  EXPECT_FALSE(brakes());
+  obstacle_at(0.5, 0.0, 0.3);
+  EXPECT_TRUE(brakes());
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, ByDefaultItLooksFromTenCentimetresUp)
+{
+  make_reflex();
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(0.5, 0.0, 0.1);
+  EXPECT_TRUE(brakes());
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(0.5, 0.0, 0.0999);
+  EXPECT_FALSE(brakes()) << "the floor";
+  obstacle_at(0.5, 0.0, 0.0);
   EXPECT_FALSE(brakes());
 }
 

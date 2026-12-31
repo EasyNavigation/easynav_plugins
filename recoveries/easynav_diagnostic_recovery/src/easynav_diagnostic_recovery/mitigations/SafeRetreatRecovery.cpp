@@ -48,8 +48,7 @@ void SafeRetreatRecovery::on_initialize()
   easynav::declare_parameter_if_absent<double>(
     *node, plugin_name + ".min_clearance", min_clearance_);
   node->get_parameter<double>(plugin_name + ".min_clearance", min_clearance_);
-  robot_height_ = get_robot_geometry().height;
-  robot_radius_ = get_robot_geometry().radius;
+  geometry_ = get_robot_geometry();
 }
 
 bool SafeRetreatRecovery::can_handle(const diagnostic_msgs::msg::DiagnosticStatus & status) const
@@ -69,7 +68,7 @@ void SafeRetreatRecovery::on_start(NavState & nav_state)
 easynav_diagnostic_recovery::RecoveryStatus SafeRetreatRecovery::on_cycle(NavState & nav_state)
 {
   const auto obstacle = easynav_diagnostic_recovery::compute_nearest_obstacle(
-    nav_state, z_min_filter_, robot_height_);
+    nav_state, geometry_, z_min_filter_, geometry_.height);
 
   if (!obstacle.perceived) {
     // Blind: neither this nor the collision reflex can see the obstacle. Stay stopped and give
@@ -81,7 +80,7 @@ easynav_diagnostic_recovery::RecoveryStatus SafeRetreatRecovery::on_cycle(NavSta
     return easynav_diagnostic_recovery::RecoveryStatus::FAILED;
   }
 
-  if (!std::isfinite(obstacle.distance) || obstacle.distance >= safe_distance_) {
+  if (!std::isfinite(obstacle.clearance) || obstacle.clearance >= safe_distance_) {
     // Nothing near anymore, or already far enough: done.
     stop_robot(nav_state);
     return easynav_diagnostic_recovery::RecoveryStatus::SUCCEEDED;
@@ -89,7 +88,8 @@ easynav_diagnostic_recovery::RecoveryStatus SafeRetreatRecovery::on_cycle(NavSta
 
   auto clear = [&](int direction) {
       return easynav_diagnostic_recovery::free_distance_along_x(
-        nav_state, direction, robot_radius_, z_min_filter_, robot_height_) >= min_clearance_;
+        nav_state, direction, geometry_.radius, z_min_filter_, geometry_.height) >=
+             min_clearance_;
     };
 
   if (direction_ == 0) {

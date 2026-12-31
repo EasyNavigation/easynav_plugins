@@ -64,7 +64,52 @@ ObstacleProximity compute_nearest_obstacle(
 
   if (std::isfinite(min_dist_sq)) {
     result.distance = std::sqrt(min_dist_sq);
+    result.clearance = result.distance;
     result.bearing = std::atan2(nearest_y, nearest_x);
+  }
+
+  return result;
+}
+
+double robot_clearance(const easynav::RobotGeometry & geometry, double x, double y)
+{
+  if (geometry.footprint.size() >= 3) {
+    return easynav::footprint_contains(geometry.footprint, x, y) ? 0.0 :
+           easynav::footprint_border_distance(geometry.footprint, x, y);
+  }
+  return std::max(0.0, std::hypot(x, y) - geometry.radius);
+}
+
+ObstacleProximity compute_nearest_obstacle(
+  easynav::NavState & nav_state, const easynav::RobotGeometry & geometry, double z_min,
+  double z_max)
+{
+  ObstacleProximity result;
+
+  const auto & perceptions = nav_state.get_by_type<easynav::PointPerception>();
+  for (const auto & perception : perceptions) {
+    result.perceived = result.perceived || perception->valid;
+  }
+  if (!result.perceived) {
+    return result;
+  }
+
+  auto view = easynav::PointPerceptionsOpsView(perceptions);
+  view.fuse(easynav::RTTFBuffer::getInstance()->get_tf_info().robot_frame);
+  const auto & cloud = view.as_points();
+
+  for (const auto & p : cloud.points) {
+    if (!std::isfinite(p.x) || !std::isfinite(p.y) || !std::isfinite(p.z)) {continue;}
+    if (p.z < z_min || p.z > z_max) {continue;}
+    // In double: the points are float
+    const double x = p.x;
+    const double y = p.y;
+    const double clearance = robot_clearance(geometry, x, y);
+    if (clearance < result.clearance) {
+      result.clearance = clearance;
+      result.distance = std::hypot(x, y);
+      result.bearing = std::atan2(y, x);
+    }
   }
 
   return result;

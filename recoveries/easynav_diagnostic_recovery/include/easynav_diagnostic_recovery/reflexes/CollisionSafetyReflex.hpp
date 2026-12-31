@@ -68,7 +68,7 @@ private:
   bool debug_markers_{false};
   double robot_radius_{0.3};   // robot_geometry
   double robot_height_{0.5};   // robot_geometry
-  double z_min_filter_{0.0};
+  double z_min_filter_{0.1};  // m: below it, the floor
   double brake_acc_{0.5};
   double safety_margin_{0.1};
   double downsample_leaf_size_{0.1};
