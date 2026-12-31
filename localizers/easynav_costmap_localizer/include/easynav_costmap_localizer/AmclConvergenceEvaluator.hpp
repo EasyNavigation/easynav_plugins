@@ -66,7 +66,8 @@ private:
   /// @brief Best particle's score (fraction of scan points on obstacles of the map) below which
   /// the filter is lost. 0 disables it. Depends on the map, sensor and resolution: in the Kobuki
   /// playground, 0.75 localized and 0.25-0.35 lost (also converged at a wrong pose).
-  double match_threshold_ {0.5};
+  // Well localized it is about 0.5 (0.49 in the Kobuki playground)
+  double match_threshold_ {0.3};
 
   /// @brief Fast/slow average ratio of the scores below which the match has dropped.
   double quality_ratio_threshold_ {0.5};

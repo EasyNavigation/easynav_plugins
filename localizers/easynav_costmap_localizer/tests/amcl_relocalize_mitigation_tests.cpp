@@ -198,6 +198,26 @@ TEST_F(AmclRelocalizeMitigationTestCase, DefaultsAreFiveAttemptsOfFiveSecondsWit
   EXPECT_EQ(node->get_parameter("amcl_mit_defaults.attempts").as_int(), 5);
   EXPECT_DOUBLE_EQ(node->get_parameter("amcl_mit_defaults.attempt_timeout").as_double(), 5.0);
   EXPECT_DOUBLE_EQ(node->get_parameter("amcl_mit_defaults.max_offset").as_double(), 1.0);
+  EXPECT_DOUBLE_EQ(node->get_parameter("amcl_mit_defaults.match_threshold").as_double(), 0.3);
+}
+
+TEST_F(AmclRelocalizeMitigationTestCase, ByDefaultAMatchOfThreeTenthsIsEnough)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
+    "test_default_match_node", options("amcl_mit_match", 1, 0.05));
+  auto mit = make_mitigation(node, "amcl_mit_match");
+
+  easynav::NavState nav_state;
+  set_robot_pose(nav_state, 0.0, 0.0, 0.0);
+  set_localization(nav_state, 5.0, 0.1);
+  mit->internal_start(nav_state);
+  set_localization(nav_state, 0.1, 0.299999);  // Compact, the match just under
+  EXPECT_EQ(run(mit, nav_state), RecoveryStatus::FAILED);
+
+  set_localization(nav_state, 5.0, 0.1);
+  mit->internal_start(nav_state);
+  set_localization(nav_state, 0.1, 0.3);  // Exactly at it
+  EXPECT_EQ(run(mit, nav_state), RecoveryStatus::SUCCEEDED);
 }
 
 TEST_F(AmclRelocalizeMitigationTestCase, RejectsInvalidParameters)
