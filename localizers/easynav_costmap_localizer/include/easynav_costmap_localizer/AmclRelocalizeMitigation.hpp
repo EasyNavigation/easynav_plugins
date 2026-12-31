@@ -87,7 +87,8 @@ private:
 
   /// @brief And, if the localizer reports it, the match score must be at least this (0: not
   /// checked). Same as AmclConvergenceEvaluator's by default.
-  double match_threshold_ {0.5};
+  // Well localized it is about 0.5 (0.49 in the Kobuki playground)
+  double match_threshold_ {0.3};
 
   /// @brief And the quality ratio at least this (0: not checked). Same as
   /// AmclConvergenceEvaluator's by default.

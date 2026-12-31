@@ -222,3 +222,28 @@ TEST_F(AmclConvergenceEvaluatorTestCase, ASpreadCloudIsStillAnErrorAtOnce)
   EXPECT_EQ(status.level, diagnostic_msgs::msg::DiagnosticStatus::ERROR);
   EXPECT_EQ(status.message, "particle filter diverged");
 }
+
+TEST_F(AmclConvergenceEvaluatorTestCase, ByDefaultAMatchUnderThreeTenthsIsLost)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
+    "test_default_match_node",
+    rclcpp::NodeOptions()
+    .append_parameter_override("amcl9.debounce_duration", 0.3)
+    .append_parameter_override("amcl9.freq", 50.0));
+  auto eval = make_ready_evaluator(node, "amcl9");
+  EXPECT_DOUBLE_EQ(node->get_parameter("amcl9.match_threshold").as_double(), 0.3);
+
+  easynav::NavState nav_state;
+  nav_state.set("localizer.amcl.covariance_trace", 0.01);
+  nav_state.set("localizer.amcl.match_score", 0.3);  // Exactly at it: not low
+  for (int i = 0; i < 4; ++i) {
+    step(*eval, nav_state);
+  }
+  EXPECT_EQ(status_of(nav_state, "amcl9").level, diagnostic_msgs::msg::DiagnosticStatus::OK);
+
+  nav_state.set("localizer.amcl.match_score", 0.299999);
+  for (int i = 0; i < 4; ++i) {
+    step(*eval, nav_state);
+  }
+  EXPECT_EQ(status_of(nav_state, "amcl9").level, diagnostic_msgs::msg::DiagnosticStatus::ERROR);
+}
