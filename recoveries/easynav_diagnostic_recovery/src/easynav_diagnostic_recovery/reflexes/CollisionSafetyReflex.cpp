@@ -88,7 +88,8 @@ CollisionSafetyReflex::check(NavState & nav_state)
   const double v_norm = std::sqrt(vx * vx + vy * vy);
 
   const double a_brake = std::max(brake_acc_, 1e-3);
-  const double t_stop = v_norm / a_brake;
+  // Braking, it covers v^2 / 2a: what it covers at its speed in half the time it takes to stop
+  const double horizon = v_norm / a_brake / 2.0;
 
   // Broad phase: the robot, plus its stopping distance in the direction it moves (forward,
   // backward or sideways).
@@ -125,16 +126,19 @@ CollisionSafetyReflex::check(NavState & nav_state)
     if (v_rel_sq < 1e-8) {continue;}
 
     const double dot = px * v_rel_x + py * v_rel_y;
-    const double t_star = -dot / v_rel_sq;
+    const double p_sq = px * px + py * py;
+    bool hits;
+    if (p_sq <= r_sq) {
+      // Already in the circle: unless it is leaving it
+      hits = dot <= 0.0;
+    } else {
+      // The point enters the circle before the robot stops
+      const double b = dot / v_rel_sq;
+      const double disc = b * b - (p_sq - r_sq) / v_rel_sq;
+      hits = dot < 0.0 && disc >= 0.0 && -b - std::sqrt(disc) <= horizon;
+    }
 
-    if (t_star < 0.0) {continue;}
-    if (t_star > t_stop) {continue;}
-
-    const double cx = px + v_rel_x * t_star;
-    const double cy = py + v_rel_y * t_star;
-    const double d_min_sq = cx * cx + cy * cy;
-
-    if (d_min_sq <= r_sq) {
+    if (hits) {
       imminent = true;
       publish_collision_zone_marker(min, max, cloud, imminent, collision_stamp_);
 

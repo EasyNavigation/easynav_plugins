@@ -207,7 +207,7 @@ TEST_F(CollisionSafetyReflexCheckTest, UsesTheRobotRadius)
   easynav::RobotGeometryRegistry::getInstance()->set_geometry({0.4, 0.4, 0.5}, {"radius"});
   make_reflex();
   command(VelocitySource::CONTROLLER, 0.5);
-  obstacle_at(0.5, 0.35);  // Within radius 0.4 now
+  obstacle_at(0.4, 0.35);  // Within radius 0.4 now: it enters it 0.21 m ahead, it stops in 0.25
   EXPECT_TRUE(brakes());
 }
 
@@ -329,4 +329,143 @@ TEST_F(CollisionSafetyReflexCheckTest, BrakesEveryCycleWhileTheDangerLasts)
   obstacle_at(1.5, 0.0);
   command(VelocitySource::CONTROLLER, 0.5);
   EXPECT_FALSE(brakes()) << "the obstacle went away";
+}
+
+// ─── How far it looks ────────────────────────────────────────────────────────────────────────
+
+TEST_F(CollisionSafetyReflexCheckTest, ItBrakesOnlyIfItCouldNotStopInTime)
+{
+  // A wall ahead: it brakes when its stopping distance would take its circle to it, not
+  // before; however fast it goes.
+  make_reflex({{"collision.brake_acc", 1.0}});
+  for (const double v : {0.2, 0.5, 0.8, 1.2}) {
+    command(VelocitySource::CONTROLLER, v);
+    const double reach = 0.3 + v * v / 2.0;
+    obstacle_at(reach - 0.01, 0.0);
+    EXPECT_TRUE(brakes()) << v << " m/s, the wall " << reach - 0.01 << " m ahead";
+    command(VelocitySource::CONTROLLER, v);
+    obstacle_at(reach + 0.01, 0.0);
+    EXPECT_FALSE(brakes()) << v << " m/s, the wall " << reach + 0.01 << " m ahead";
+  }
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, StoppingNearAWallAsTheControllerDoesIsNoCollision)
+{
+  // The controller brakes at 1 m/s2 to stop 0.1 m from a wall: at each speed the wall is
+  // v^2 / 2 + 0.1 m beyond its circle. A reflex that brakes as hard lets it.
+  make_reflex({{"collision.brake_acc", 1.0}});
+  for (const double v : {1.0, 0.7, 0.4, 0.1}) {
+    command(VelocitySource::CONTROLLER, v);
+    obstacle_at(0.3 + v * v / 2.0 + 0.1, 0.0);
+    EXPECT_FALSE(brakes()) << v << " m/s";
+  }
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, APointReachedOnlyAfterItHasStoppedDoesNotBrake)
+{
+  // 0.5 m/s braking at 0.5 m/s2 stops in 0.25 m: its circle, 0.25 m, then reaches 0.5 m
+  // (exact as a float).
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry({0.25, 0.25, 0.5});
+  make_reflex();
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(0.5, 0.0);
+  EXPECT_TRUE(brakes()) << "reached exactly when it stops";
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(0.5001, 0.0);
+  EXPECT_FALSE(brakes()) << "an instant later: it is stopped by then";
+  obstacle_at(0.6, 0.0);
+  EXPECT_FALSE(brakes());
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, APointThatPassesExactlyAtTheRadiusBrakes)
+{
+  // 0.25: the same number as a point (float) and as a radius (double). 0.5 m/s stops in
+  // 0.25 m: right then the point is beside its center.
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry({0.25, 0.25, 0.5});
+  make_reflex();
+  for (const double y : {0.25, -0.25}) {
+    command(VelocitySource::CONTROLLER, 0.5);
+    obstacle_at(0.25, y);
+    EXPECT_TRUE(brakes()) << y;
+  }
+  for (const double y : {0.2501, -0.2501}) {
+    command(VelocitySource::CONTROLLER, 0.5);
+    obstacle_at(0.25, y);
+    EXPECT_FALSE(brakes()) << y << ": just outside";
+  }
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, APointBesideTheRobotAndInsideItBrakesUnlessItIsLeavingIt)
+{
+  make_reflex();
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(0.0, 0.2);  // At its closest right now
+  EXPECT_TRUE(brakes());
+  command(VelocitySource::CONTROLLER, 0.5);
+  obstacle_at(-0.01, 0.2);  // Already moving away from it
+  EXPECT_FALSE(brakes());
+  obstacle_at(0.0, 0.0);
+  EXPECT_TRUE(brakes()) << "at its very center";
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, RotatingInPlaceOnlyWhatIsInsideTheRobotBrakes)
+{
+  make_reflex();
+  command(VelocitySource::CONTROLLER, 0.0, 1.0);
+  obstacle_at(0.35, 0.0);
+  EXPECT_FALSE(brakes()) << "a round robot rotating in place does not reach it";
+  obstacle_at(0.2, 0.0);
+  EXPECT_TRUE(brakes()) << "inside its radius";
+  command(VelocitySource::CONTROLLER, 0.0, -1.0);
+  EXPECT_TRUE(brakes());
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, TurningItLooksWhereTheTurnTakesIt)
+{
+  make_reflex({{"collision.brake_acc", 0.25}});  // 0.5 m/s stops in 0.5 m
+  obstacle_at(0.2, 0.35);  // To the left, beside a straight path
+  command(VelocitySource::CONTROLLER, 0.5);
+  EXPECT_FALSE(brakes());
+  command(VelocitySource::CONTROLLER, 0.5, 1.0);  // Turning left, into it
+  EXPECT_TRUE(brakes());
+  command(VelocitySource::CONTROLLER, 0.5, -1.0);  // Turning right, away from it
+  EXPECT_FALSE(brakes());
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, ItsBoxHoldsAllThatTheRobotCanReachBeforeItStops)
+{
+  // Radius 0.25, margin 0.25; 1 m/s stops in 1 m: it reaches 1.25 m, the box ends at 1.5 m.
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry({0.25, 0.25, 0.5});
+  make_reflex({{"collision.safety_margin", 0.25}});
+  command(VelocitySource::CONTROLLER, 1.0);
+  obstacle_at(1.25, 0.0);
+  EXPECT_TRUE(brakes());
+  command(VelocitySource::CONTROLLER, 1.0);
+  obstacle_at(1.2501, 0.0);
+  EXPECT_FALSE(brakes());
+
+  command(VelocitySource::CONTROLLER, -1.0);
+  obstacle_at(-1.25, 0.0);
+  EXPECT_TRUE(brakes());
+  command(VelocitySource::CONTROLLER, -1.0);
+  obstacle_at(-1.2501, 0.0);
+  EXPECT_FALSE(brakes());
+}
+
+TEST_F(CollisionSafetyReflexCheckTest, TheSafetyMarginWidensTheBoxNotTheRobot)
+{
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry({0.25, 0.25, 0.5});
+  make_reflex({{"collision.safety_margin", 0.0}});  // The box ends at 1.25 m
+  command(VelocitySource::CONTROLLER, 1.0);
+  obstacle_at(1.5, 0.0);
+  EXPECT_FALSE(brakes());
+  obstacle_at(1.25, 0.0);
+  EXPECT_TRUE(brakes());
+
+  make_reflex({{"collision.safety_margin", 1.0}});
+  command(VelocitySource::CONTROLLER, 1.0);
+  obstacle_at(1.5, 0.0);
+  EXPECT_FALSE(brakes()) << "in the box, but the robot stops before";
+  obstacle_at(1.0, 0.3);
+  EXPECT_FALSE(brakes()) << "in the box, but it passes outside the radius";
 }
