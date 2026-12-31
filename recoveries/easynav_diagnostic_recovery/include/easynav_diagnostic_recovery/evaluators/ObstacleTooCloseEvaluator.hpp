@@ -22,6 +22,7 @@
 
 #include "rclcpp/time.hpp"
 
+#include "easynav_common/types/RobotGeometry.hpp"
 #include "easynav_diagnostic_recovery/RecoveryEvaluatorBase.hpp"
 
 namespace easynav
@@ -56,15 +57,16 @@ protected:
   void update(NavState & nav_state) override;
 
 private:
-  /// @brief Distance (m) below which the robot is considered too close to operate normally.
-  /// Deliberately more conservative (larger) than the level-0 reflex's own trigger distance.
-  double safe_distance_ {0.6};
+  /// @brief Free space (m) between the robot's outline and an obstacle below which the robot is
+  /// considered too close to operate normally.
+  double safe_distance_ {0.1};
 
   /// @brief Points below it (robot frame) are not obstacles, e.g. the ground (m).
-  double z_min_filter_ {0.0};
+  double z_min_filter_ {0.1};
 
-  /// @brief Points above it are not obstacles: the robot's height (robot_geometry).
-  double robot_height_ {0.5};
+  /// @brief The robot's shape (robot_geometry): its outline, and its height (points above it
+  /// are not obstacles).
+  easynav::RobotGeometry geometry_;
 
   /// @brief Below this linear speed (m/s), the robot is considered stopped.
   double linear_velocity_epsilon_ {0.02};

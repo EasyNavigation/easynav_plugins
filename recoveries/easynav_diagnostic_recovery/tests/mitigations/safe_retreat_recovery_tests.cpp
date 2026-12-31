@@ -25,6 +25,7 @@
 
 #include "geometry_msgs/msg/twist_stamped.hpp"
 #include "easynav_common/RTTFBuffer.hpp"
+#include "easynav_common/RobotGeometry.hpp"
 #include "easynav_sensors/types/PointPerception.hpp"
 
 #include "easynav_diagnostic_recovery/mitigations/SafeRetreatRecovery.hpp"
@@ -43,7 +44,8 @@ protected:
     easynav::RTTFBuffer::getInstance()->set_tf_info(tf_info);
   }
 
-  static easynav::PointPerception make_obstacle_at(double x, double y)
+  // A point there, by default at a height that is an obstacle.
+  static easynav::PointPerception make_obstacle_at(double x, double y, double z = 0.2)
   {
     easynav::PointPerception perception;
     perception.frame_id = "base_link";
@@ -52,7 +54,7 @@ protected:
     perception.data.points.resize(1);
     perception.data.points[0].x = x;
     perception.data.points[0].y = y;
-    perception.data.points[0].z = 0.0;
+    perception.data.points[0].z = z;
     return perception;
   }
 
@@ -163,16 +165,33 @@ TEST_F(SafeRetreatRecoveryTestCase, SucceedsWhenTheSceneIsClear)
 TEST_F(SafeRetreatRecoveryTestCase, IgnoresTheGround)
 {
   // A 3D lidar sees the ground right in front of the robot: not an obstacle to retreat from.
-  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
-    "test_ground_node",
-    rclcpp::NodeOptions().append_parameter_override("retreat6.z_min_filter", 0.1));
+  // z_min_filter is 0.1 m by default.
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>("test_ground_node");
   auto rec = make_recovery(node, "retreat6");
 
   easynav::NavState nav_state;
-  auto ground = make_obstacle_at(0.2, 0.0);  // z = 0.0
-  nav_state.set("scan", ground);
+  nav_state.set("scan", make_obstacle_at(0.2, 0.0, 0.0));
   EXPECT_EQ(
     rec->internal_cycle(nav_state), easynav_diagnostic_recovery::RecoveryStatus::SUCCEEDED);
+  nav_state.set("scan", make_obstacle_at(0.2, 0.0, std::nextafter(0.1f, 0.0f)));
+  EXPECT_EQ(
+    rec->internal_cycle(nav_state), easynav_diagnostic_recovery::RecoveryStatus::SUCCEEDED);
+  nav_state.set("scan", make_obstacle_at(0.2, 0.0, 0.1f));  // A float just over 0.1 m
+  EXPECT_EQ(
+    rec->internal_cycle(nav_state), easynav_diagnostic_recovery::RecoveryStatus::RUNNING);
+}
+
+TEST_F(SafeRetreatRecoveryTestCase, ZMinFilterIsAParameter)
+{
+  auto node = std::make_shared<rclcpp_lifecycle::LifecycleNode>(
+    "test_zmin_node",
+    rclcpp::NodeOptions().append_parameter_override("retreat7.z_min_filter", 0.0));
+  auto rec = make_recovery(node, "retreat7");
+
+  easynav::NavState nav_state;
+  nav_state.set("scan", make_obstacle_at(0.2, 0.0, 0.0));
+  EXPECT_EQ(
+    rec->internal_cycle(nav_state), easynav_diagnostic_recovery::RecoveryStatus::RUNNING);
 }
 
 // ─── Direction ──────────────────────────────────────────────────────────────────────────────
@@ -188,7 +207,7 @@ easynav::PointPerception obstacles(std::vector<std::pair<double, double>> points
   perception.stamp = rclcpp::Time(0);
   perception.valid = true;
   for (const auto & [x, y] : points) {
-    perception.data.points.emplace_back(x, y, 0.0);
+    perception.data.points.emplace_back(x, y, 0.2);  // At a height that is an obstacle
   }
   return perception;
 }
@@ -269,7 +288,7 @@ TEST_F(SafeRetreatDirectionTest, TheDirectionIsKeptDuringTheEpisode)
   ASSERT_EQ(cycle({{-0.35, 0.0}}), RecoveryStatus::RUNNING);
   ASSERT_GT(proposed_vx(nav_state_), 0.0);
   // The nearest obstacle is now ahead-ish but outside the corridor: it keeps moving forward.
-  EXPECT_EQ(cycle({{0.1, 0.4}, {-0.45, 0.0}}), RecoveryStatus::RUNNING);
+  EXPECT_EQ(cycle({{0.1, 0.38}, {-0.45, 0.0}}), RecoveryStatus::RUNNING);
   EXPECT_GT(proposed_vx(nav_state_), 0.0);
 }
 
@@ -291,7 +310,79 @@ TEST_F(SafeRetreatDirectionTest, ANewEpisodeChoosesAgain)
 
 TEST_F(SafeRetreatDirectionTest, ItSucceedsOnceFarEnough)
 {
+  // By default, 0.1 m of free space around its 0.3 m circle.
   ASSERT_EQ(cycle({{-0.35, 0.0}}), RecoveryStatus::RUNNING);
-  EXPECT_EQ(cycle({{-0.65, 0.0}}), RecoveryStatus::SUCCEEDED);
+  EXPECT_EQ(cycle({{-0.39, 0.0}}), RecoveryStatus::RUNNING);
+  EXPECT_GT(proposed_vx(nav_state_), 0.0);
+  EXPECT_EQ(cycle({{-0.41, 0.0}}), RecoveryStatus::SUCCEEDED);
+  EXPECT_DOUBLE_EQ(proposed_vx(nav_state_), 0.0);
+}
+
+// ─── Safe distance from the robot's outline ─────────────────────────────────────────────────
+
+class SafeRetreatOutlineTest : public SafeRetreatRecoveryTestCase
+{
+protected:
+  void TearDown() override
+  {
+    easynav::RobotGeometryRegistry::getInstance()->set_geometry(easynav::RobotGeometry{});
+  }
+
+  RecoveryStatus cycle(
+    const std::shared_ptr<easynav::SafeRetreatRecovery> & rec, float x, float y)
+  {
+    nav_state_.set("scan", make_obstacle_at(x, y));
+    return rec->internal_cycle(nav_state_);
+  }
+
+  std::shared_ptr<easynav::SafeRetreatRecovery> make(double safe_distance = -1.0)
+  {
+    rclcpp::NodeOptions options;
+    if (safe_distance >= 0.0) {
+      options.append_parameter_override("retreat.safe_distance", safe_distance);
+    }
+    auto rec = make_recovery(
+      std::make_shared<rclcpp_lifecycle::LifecycleNode>("retreat_outline_node", options),
+      "retreat");
+    rec->internal_start(nav_state_);
+    return rec;
+  }
+
+  easynav::NavState nav_state_;
+};
+
+TEST_F(SafeRetreatOutlineTest, TheSafeDistanceIsAParameterAndReachingItIsEnough)
+{
+  // A 0.25 m robot and 0.5 m: 0.75 m from its centre, all held exactly by a float.
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry(
+    easynav::RobotGeometry(0.25, 0.25, 0.5));
+  auto rec = make(0.5);
+  EXPECT_EQ(cycle(rec, 0.6f, 0.0f), RecoveryStatus::RUNNING);
+  EXPECT_EQ(cycle(rec, std::nextafter(0.75f, 0.0f), 0.0f), RecoveryStatus::RUNNING);
+  EXPECT_EQ(cycle(rec, 0.75f, 0.0f), RecoveryStatus::SUCCEEDED) << "exactly at it";
+  // The distance is to the point, wherever it is.
+  auto other = make(0.5);
+  EXPECT_EQ(cycle(other, 0.3f, 0.66f), RecoveryStatus::RUNNING);
+  EXPECT_EQ(cycle(other, 0.3f, 0.7f), RecoveryStatus::SUCCEEDED);
+}
+
+TEST_F(SafeRetreatOutlineTest, WithAFootprintTheSafeDistanceIsFromItsPolygon)
+{
+  // A long narrow robot, 0.70 x 0.31 m, its frame 0.04 m behind the middle.
+  easynav::RobotGeometryRegistry::getInstance()->set_geometry(
+    easynav::RobotGeometry(
+      0.41, 0.155, 0.5, {{0.37, 0.155}, {0.37, -0.155}, {-0.33, -0.155}, {-0.33, 0.155}}));
+  auto rec = make();
+  // Within its 0.41 m circle, but 0.145 m from its side: nothing to retreat from.
+  EXPECT_EQ(cycle(rec, 0.0f, 0.3f), RecoveryStatus::SUCCEEDED);
+  EXPECT_DOUBLE_EQ(proposed_vx(nav_state_), 0.0);
+  // 0.05 m ahead of its front: backward.
+  rec->internal_start(nav_state_);
+  EXPECT_EQ(cycle(rec, 0.42f, 0.0f), RecoveryStatus::RUNNING);
+  EXPECT_DOUBLE_EQ(proposed_vx(nav_state_), -0.15);
+  // 0.09 m from its front: still too close.
+  EXPECT_EQ(cycle(rec, 0.46f, 0.0f), RecoveryStatus::RUNNING);
+  // 0.11 m from its front, though only 0.07 m from its circle: done.
+  EXPECT_EQ(cycle(rec, 0.48f, 0.0f), RecoveryStatus::SUCCEEDED);
   EXPECT_DOUBLE_EQ(proposed_vx(nav_state_), 0.0);
 }

@@ -49,7 +49,7 @@ void ObstacleTooCloseEvaluator::on_initialize()
   easynav::declare_parameter_if_absent<double>(
     *node, plugin_name + ".z_min_filter", z_min_filter_);
   node->get_parameter<double>(plugin_name + ".z_min_filter", z_min_filter_);
-  robot_height_ = get_robot_geometry().height;
+  geometry_ = get_robot_geometry();
   node->get_parameter<double>(plugin_name + ".linear_velocity_epsilon", linear_velocity_epsilon_);
   node->get_parameter<double>(
     plugin_name + ".angular_velocity_epsilon", angular_velocity_epsilon_);
@@ -108,14 +108,14 @@ void ObstacleTooCloseEvaluator::update(NavState & nav_state)
   }
 
   const auto obstacle = easynav_diagnostic_recovery::compute_nearest_obstacle(
-    nav_state, z_min_filter_, robot_height_);
-  if (std::isfinite(obstacle.distance) && obstacle.distance < safe_distance_) {
+    nav_state, geometry_, z_min_filter_, geometry_.height);
+  if (std::isfinite(obstacle.clearance) && obstacle.clearance < safe_distance_) {
     status.level = diagnostic_msgs::msg::DiagnosticStatus::ERROR;
     status.message = "stopped too close to an obstacle";
 
     diagnostic_msgs::msg::KeyValue distance_kv;
     distance_kv.key = "distance";
-    distance_kv.value = std::to_string(obstacle.distance);
+    distance_kv.value = std::to_string(obstacle.clearance);
     status.values.push_back(distance_kv);
 
     diagnostic_msgs::msg::KeyValue bearing_kv;

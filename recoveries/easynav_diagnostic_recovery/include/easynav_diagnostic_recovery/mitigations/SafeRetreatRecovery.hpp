@@ -18,6 +18,7 @@
 #ifndef EASYNAV_DIAGNOSTIC_RECOVERY__MITIGATIONS__SAFERETREATRECOVERY_HPP_
 #define EASYNAV_DIAGNOSTIC_RECOVERY__MITIGATIONS__SAFERETREATRECOVERY_HPP_
 
+#include "easynav_common/types/RobotGeometry.hpp"
 #include "easynav_diagnostic_recovery/RecoveryMitigationBase.hpp"
 
 namespace easynav
@@ -29,8 +30,9 @@ namespace easynav
  *
  * Selected for diagnostics with hardware_id == "obstacle_proximity" (shared with
  * ObstacleTooCloseEvaluator, matched by string). Takes control of "cmd_vel"
- * (requires_control() == true) and commands a slow, straight motion each RT cycle, re-checking
- * the nearest-obstacle distance until it exceeds safe_distance.
+ * (requires_control() == true) and commands a slow, straight motion each RT cycle, until the
+ * free space between the robot's outline (footprint polygon, else its circle) and the nearest
+ * obstacle reaches safe_distance.
  *
  * The direction, chosen on the first cycle and kept: backward if the nearest obstacle is ahead,
  * forward if it is behind or beside (a differential-drive robot cannot strafe; moving along its
@@ -58,17 +60,14 @@ private:
   /// @brief Linear speed commanded while moving away (m/s, positive magnitude).
   double retreat_speed_ {0.15};
 
-  /// @brief Distance (m) at which the retreat is considered complete.
-  double safe_distance_ {0.6};
+  /// @brief Free space (m) around the robot's outline at which the retreat is complete.
+  double safe_distance_ {0.1};
 
   /// @brief Points below it (robot frame) are not obstacles, e.g. the ground (m).
-  double z_min_filter_ {0.0};
+  double z_min_filter_ {0.1};
 
-  /// @brief Points above it are not obstacles: the robot's height (robot_geometry).
-  double robot_height_ {0.5};
-
-  /// @brief The robot's radius (robot_geometry).
-  double robot_radius_ {0.3};
+  /// @brief The robot's shape (robot_geometry): outline, radius and height.
+  easynav::RobotGeometry geometry_;
 
   /// @brief Free distance (m) required along the way it moves.
   double min_clearance_ {0.05};
